@@ -360,11 +360,11 @@ class WorkerHistoryEntry(BaseModel):
 
 class WaitlistWorkerAdd(BaseModel):
     worker_id: str
-    start_date: Optional[str] = None  # Tervezett munkakezdési dátum
+    trial_date: Optional[str] = None  # Próba időpont (volt: start_date)
     notes: Optional[str] = ""
 
 class WaitlistWorkerUpdate(BaseModel):
-    start_date: Optional[str] = None
+    trial_date: Optional[str] = None  # Próba időpont (volt: start_date)
     notes: Optional[str] = None
 
 class WaitlistWorkerResponse(BaseModel):
@@ -374,10 +374,11 @@ class WaitlistWorkerResponse(BaseModel):
     worker_name: str
     worker_phone: str
     worker_email: str = ""
-    start_date: str = ""
+    trial_date: str = ""  # Próba időpont (volt: start_date)
     notes: str = ""
     added_at: str
     added_by: str
+    added_by_name: str = ""
     added_by_name: str = ""
 
 # ==================== NOTIFICATION MODELS ====================
