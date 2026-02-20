@@ -19,7 +19,7 @@ import {
   ArrowLeft, Edit2, Calendar, MapPin, Users, Plus, X, Phone,
   Lock, Unlock, Target, UserPlus, MessageSquare, Save,
   Building2, GraduationCap, Briefcase, Clock, Award, Dumbbell,
-  ClipboardList, TestTube, Trash2, BarChart3, TrendingUp
+  ClipboardList, TestTube, Trash2, BarChart3, TrendingUp, Copy, CheckCircle
 } from "lucide-react";
 
 const getStatusColor = (statusName) => {
