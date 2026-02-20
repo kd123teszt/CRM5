@@ -1133,7 +1133,7 @@ async def create_worker(data: WorkerCreate, user: dict = Depends(get_current_use
                 "id": str(uuid.uuid4()),
                 "project_id": data.project_id,
                 "worker_id": worker_doc["id"],
-                "start_date": data.start_date or "",
+                "trial_date": data.trial_date or "",  # ÚJ: trial_date
                 "notes": "",
                 "added_at": datetime.now(timezone.utc).isoformat(),
                 "added_by": user["id"]
