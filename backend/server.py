@@ -684,16 +684,54 @@ async def delete_position(position_id: str, user: dict = Depends(require_admin))
 @api_router.get("/statuses", response_model=List[StatusResponse])
 async def get_statuses(user: dict = Depends(get_current_user)):
     statuses = await db.statuses.find({}, {"_id": 0}).to_list(100)
-    return [StatusResponse(**s) for s in statuses]
+    return [StatusResponse(
+        id=s["id"],
+        name=s["name"],
+        status_type=s.get("status_type", "neutral"),
+        color=s.get("color", "#6b7280")
+    ) for s in statuses]
 
 @api_router.post("/statuses", response_model=StatusResponse)
 async def create_status(data: StatusCreate, user: dict = Depends(require_admin)):
-    status_doc = {"id": str(uuid.uuid4()), "name": data.name}
+    """Státusz létrehozása - CSAK ADMIN"""
+    status_doc = {
+        "id": str(uuid.uuid4()),
+        "name": sanitize_string(data.name, max_length=100),
+        "status_type": data.status_type,
+        "color": data.color
+    }
     await db.statuses.insert_one(status_doc)
     return StatusResponse(**status_doc)
 
+@api_router.put("/statuses/{status_id}", response_model=StatusResponse)
+async def update_status(status_id: str, data: StatusUpdate, user: dict = Depends(require_admin)):
+    """Státusz szerkesztése - CSAK ADMIN"""
+    status = await db.statuses.find_one({"id": status_id}, {"_id": 0})
+    if not status:
+        raise HTTPException(status_code=404, detail="Státusz nem található")
+    
+    update_data = {}
+    if data.name is not None:
+        update_data["name"] = sanitize_string(data.name, max_length=100)
+    if data.status_type is not None:
+        update_data["status_type"] = data.status_type
+    if data.color is not None:
+        update_data["color"] = data.color
+    
+    if update_data:
+        await db.statuses.update_one({"id": status_id}, {"$set": update_data})
+    
+    updated = await db.statuses.find_one({"id": status_id}, {"_id": 0})
+    return StatusResponse(
+        id=updated["id"],
+        name=updated["name"],
+        status_type=updated.get("status_type", "neutral"),
+        color=updated.get("color", "#6b7280")
+    )
+
 @api_router.delete("/statuses/{status_id}")
 async def delete_status(status_id: str, user: dict = Depends(require_admin)):
+    """Státusz törlése - CSAK ADMIN"""
     result = await db.statuses.delete_one({"id": status_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Státusz nem található")
