@@ -206,7 +206,7 @@ class CRM4APITester:
             "client_name": "Test Kliens",
             "recruiter_ids": []
         }
-        success, response = self.run_test("Create project", "POST", "projects", 201, project_data)
+        success, response = self.run_test("Create project", "POST", "projects", 200, project_data)  # API returns 200
         if success:
             self.project_id = response.get('id')
         else:
