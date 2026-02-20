@@ -189,7 +189,7 @@ class WorkerCreate(BaseModel):
     notes: Optional[str] = ""
     global_status: str = "Feldolgozatlan"  # Alap (globális) dolgozói státusz
     project_id: Optional[str] = None  # Opcionális projekt várólistához
-    start_date: Optional[str] = None  # Tervezett kezdési dátum (ha project_id megadott)
+    trial_date: Optional[str] = None  # Próba időpont (volt: start_date)
 
 class WorkerUpdate(BaseModel):
     name: Optional[str] = None
