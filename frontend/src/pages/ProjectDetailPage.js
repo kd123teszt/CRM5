@@ -746,9 +746,9 @@ export default function ProjectDetailPage() {
                     </div>
                   </CardHeader>
                   <CardContent className="text-sm space-y-1">
-                    {pos.shift_schedule && (
+                    {pos.work_schedule && (
                       <div className="flex items-center gap-2 text-muted-foreground">
-                        <Clock className="w-3 h-3" /><span>Műszak: {pos.shift_schedule}</span>
+                        <Clock className="w-3 h-3" /><span>Munkarend: {pos.work_schedule}</span>
                       </div>
                     )}
                     {pos.experience_required && (
@@ -764,6 +764,11 @@ export default function ProjectDetailPage() {
                     {pos.physical_requirements && (
                       <div className="flex items-center gap-2 text-muted-foreground">
                         <Dumbbell className="w-3 h-3" /><span>Fizikai: {pos.physical_requirements}</span>
+                      </div>
+                    )}
+                    {pos.position_details && (
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Briefcase className="w-3 h-3" /><span className="font-medium">Részletek: {pos.position_details}</span>
                       </div>
                     )}
                     {pos.notes && (
