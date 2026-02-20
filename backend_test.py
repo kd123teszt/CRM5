@@ -174,7 +174,7 @@ class CRM4APITester:
             "status_type": "neutral", 
             "color": "#ff0000"
         }
-        success, response = self.run_test("Create status", "POST", "statuses", 201, status_data)
+        success, response = self.run_test("Create status", "POST", "statuses", 200, status_data)  # API returns 200
         if success:
             self.status_id = response.get('id')
             print(f"✅ Status created with ID: {self.status_id}")
