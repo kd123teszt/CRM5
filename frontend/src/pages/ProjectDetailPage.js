@@ -363,6 +363,38 @@ export default function ProjectDetailPage() {
       toast.error("Hiba");
     }
   };
+  
+  // Copy trial workers to clipboard
+  const openCopyDialog = (trial) => {
+    setSelectedTrial(trial);
+    setCopyDialog(true);
+  };
+  
+  const handleCopyTrialWorkers = () => {
+    if (!selectedTrial || !selectedTrial.workers) return;
+    
+    const lines = [];
+    selectedTrial.workers.forEach(worker => {
+      const workerLines = [];
+      
+      if (copyFields.name) workerLines.push(worker.worker_name);
+      if (copyFields.position && worker.position_name) workerLines.push(worker.position_name);
+      if (copyFields.phone) workerLines.push(worker.worker_phone);
+      if (copyFields.email && worker.worker_email) workerLines.push(worker.worker_email);
+      if (copyFields.notes && worker.notes) workerLines.push(`Megjegyzés: ${worker.notes}`);
+      
+      lines.push(workerLines.join('\n'));
+    });
+    
+    const textToCopy = lines.join('\n\n');
+    
+    navigator.clipboard.writeText(textToCopy).then(() => {
+      toast.success(`${selectedTrial.workers.length} dolgozó adatai vágólapra másolva!`);
+      setCopyDialog(false);
+    }).catch(() => {
+      toast.error("Másolás sikertelen");
+    });
+  };
 
   const openAddToTrialDialog = (trialId, trialPositionId = "") => {
     setSelectedTrialId(trialId);
