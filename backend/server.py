@@ -547,6 +547,22 @@ async def get_me(user: dict = Depends(get_current_user)):
         created_at=user.get("created_at", "")
     )
 
+@api_router.get("/auth/audit-logs")
+async def get_audit_logs(
+    user: dict = Depends(require_admin),
+    resource_type: Optional[str] = None,
+    limit: int = 100
+):
+    """Admin audit log lekérése - CSAK ADMIN"""
+    logs = await audit_logger.get_logs(resource_type=resource_type, limit=limit)
+    return {"logs": logs, "count": len(logs)}
+
+@api_router.get("/auth/my-activity")
+async def get_my_activity(user: dict = Depends(get_current_user)):
+    """Saját aktivitás lekérése"""
+    logs = await audit_logger.get_recent_activity(user["id"], days=30)
+    return {"logs": logs, "count": len(logs)}
+
 @api_router.put("/auth/profile")
 async def update_profile(data: ProfileUpdate, user: dict = Depends(get_current_user)):
     """Csak admin tudja módosítani a profilt"""
