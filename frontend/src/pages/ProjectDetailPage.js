@@ -89,6 +89,10 @@ export default function ProjectDetailPage() {
   // New worker inline form
   const [newWorkerName, setNewWorkerName] = useState("");
   const [newWorkerPhone, setNewWorkerPhone] = useState("");
+  
+  // Kuka & Summary
+  const [archivedWorkers, setArchivedWorkers] = useState([]);
+  const [projectSummary, setProjectSummary] = useState(null);
 
   useEffect(() => {
     fetchData();
