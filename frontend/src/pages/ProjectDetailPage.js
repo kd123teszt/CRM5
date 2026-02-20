@@ -182,7 +182,7 @@ export default function ProjectDetailPage() {
     try {
       await axios.post(`${API}/projects/${id}/waitlist`, {
         worker_id: waitlistWorkerSelect,
-        start_date: waitlistStartDate
+        trial_date: waitlistStartDate  // ÚJ: trial_date
       });
       toast.success("Dolgozó hozzáadva a várólistához");
       setWaitlistDialog(false);
