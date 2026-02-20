@@ -2023,6 +2023,154 @@ async def update_worker_status_in_project(
         raise HTTPException(status_code=404, detail="Kapcsolat nem található")
     return {"message": "Státusz frissítve"}
 
+@api_router.get("/projects/{project_id}/archive")
+async def get_project_archive(project_id: str, user: dict = Depends(get_current_user)):
+    """
+    KUKA - Negatív státuszú dolgozók (akik már voltak próbán, de nem váltak be)
+    """
+    # Get all statuses marked as "negative"
+    negative_statuses = await db.statuses.find(
+        {"status_type": "negative"},
+        {"_id": 0}
+    ).to_list(100)
+    
+    negative_status_ids = [s["id"] for s in negative_statuses]
+    
+    if not negative_status_ids:
+        return {"workers": [], "count": 0}
+    
+    # Get workers with negative status in this project (from trials or project_workers)
+    archived_workers = []
+    
+    # 1. Check project_workers for negative statuses
+    project_worker_relations = await db.project_workers.find(
+        {
+            "project_id": project_id,
+            "status_id": {"$in": negative_status_ids}
+        },
+        {"_id": 0}
+    ).to_list(1000)
+    
+    for rel in project_worker_relations:
+        worker = await db.workers.find_one({"id": rel["worker_id"]}, {"_id": 0})
+        if worker:
+            status = await db.statuses.find_one({"id": rel["status_id"]}, {"_id": 0})
+            archived_workers.append({
+                "id": worker["id"],
+                "name": worker["name"],
+                "phone": worker["phone"],
+                "email": worker.get("email", ""),
+                "status_id": rel["status_id"],
+                "status_name": status["name"] if status else "Ismeretlen",
+                "status_color": status.get("color", "#6b7280") if status else "#6b7280",
+                "notes": rel.get("notes", ""),
+                "updated_at": rel.get("updated_at", ""),
+                "source": "project"
+            })
+    
+    # 2. Check trial workers for negative statuses
+    trials = await db.trials.find({"project_id": project_id}, {"_id": 0}).to_list(100)
+    for trial in trials:
+        trial_workers = await db.trial_workers.find(
+            {
+                "trial_id": trial["id"],
+                "status_id": {"$in": negative_status_ids}
+            },
+            {"_id": 0}
+        ).to_list(1000)
+        
+        for tw in trial_workers:
+            # Check if already added from project_workers
+            if not any(w["id"] == tw["worker_id"] for w in archived_workers):
+                worker = await db.workers.find_one({"id": tw["worker_id"]}, {"_id": 0})
+                if worker:
+                    status = await db.statuses.find_one({"id": tw["status_id"]}, {"_id": 0})
+                    archived_workers.append({
+                        "id": worker["id"],
+                        "name": worker["name"],
+                        "phone": worker["phone"],
+                        "email": worker.get("email", ""),
+                        "status_id": tw["status_id"],
+                        "status_name": status["name"] if status else "Ismeretlen",
+                        "status_color": status.get("color", "#6b7280") if status else "#6b7280",
+                        "notes": tw.get("notes", ""),
+                        "updated_at": tw.get("added_at", ""),
+                        "trial_date": trial.get("date", ""),
+                        "source": "trial"
+                    })
+    
+    # Sort by updated_at desc
+    archived_workers.sort(key=lambda x: x.get("updated_at", ""), reverse=True)
+    
+    return {
+        "workers": archived_workers,
+        "count": len(archived_workers)
+    }
+
+@api_router.get("/projects/{project_id}/summary")
+async def get_project_summary(project_id: str, user: dict = Depends(get_current_user)):
+    """
+    ÖSSZESÍTÉS - Státusz alapú statisztika
+    """
+    # Check user permission
+    project = await db.projects.find_one({"id": project_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Projekt nem található")
+    
+    # Admin sees all, toborzó only if assigned or owner
+    if user["role"] != "admin":
+        if project.get("owner_id") != user["id"] and user["id"] not in project.get("recruiter_ids", []):
+            raise HTTPException(status_code=403, detail="Nincs jogosultságod ehhez a projekthez")
+    
+    # Get all statuses
+    all_statuses = await db.statuses.find({}, {"_id": 0}).to_list(100)
+    
+    # Count workers by status
+    status_counts = []
+    total_workers = 0
+    
+    for status in all_statuses:
+        count = await db.project_workers.count_documents({
+            "project_id": project_id,
+            "status_id": status["id"]
+        })
+        
+        if count > 0:
+            status_counts.append({
+                "status_id": status["id"],
+                "status_name": status["name"],
+                "status_type": status.get("status_type", "neutral"),
+                "color": status.get("color", "#6b7280"),
+                "count": count
+            })
+            total_workers += count
+    
+    # Sort by count desc
+    status_counts.sort(key=lambda x: x["count"], reverse=True)
+    
+    # Position fill rate
+    positions = await db.project_positions.find({"project_id": project_id}, {"_id": 0}).to_list(100)
+    total_headcount = sum(p.get("headcount", 0) for p in positions)
+    
+    # Workers in positive status (dolgozik, megfelelt, stb.)
+    positive_statuses = [s for s in all_statuses if s.get("status_type") == "positive"]
+    positive_status_ids = [s["id"] for s in positive_statuses]
+    active_workers = await db.project_workers.count_documents({
+        "project_id": project_id,
+        "status_id": {"$in": positive_status_ids}
+    })
+    
+    fill_rate = (active_workers / total_headcount * 100) if total_headcount > 0 else 0
+    
+    return {
+        "total_workers": total_workers,
+        "active_workers": active_workers,
+        "total_positions": len(positions),
+        "total_headcount": total_headcount,
+        "fill_rate": round(fill_rate, 1),
+        "status_breakdown": status_counts
+    }
+
 # ==================== EXCEL EXPORT ====================
 
 async def generate_excel_for_user(user_id: str, user_name: str):
