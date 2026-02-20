@@ -258,19 +258,21 @@ class ProjectResponse(BaseModel):
 class ProjectPositionCreate(BaseModel):
     name: str  # Pozíció neve (pl. Operátor, Raktáros)
     headcount: int = 1  # Létszámigény
-    shift_schedule: Optional[str] = ""  # Műszakrend
+    work_schedule: Optional[str] = ""  # Munkarend (volt: shift_schedule)
     experience_required: Optional[str] = ""  # Tapasztalat
     qualifications: Optional[str] = ""  # Végzettség / jogosítvány
     physical_requirements: Optional[str] = ""  # Fizikai elvárások
+    position_details: Optional[str] = ""  # ÚJ: Pozíció részletei (fizetés, stb.)
     notes: Optional[str] = ""  # Egyéb megjegyzések
 
 class ProjectPositionUpdate(BaseModel):
     name: Optional[str] = None
     headcount: Optional[int] = None
-    shift_schedule: Optional[str] = None
+    work_schedule: Optional[str] = None  # Munkarend (volt: shift_schedule)
     experience_required: Optional[str] = None
     qualifications: Optional[str] = None
     physical_requirements: Optional[str] = None
+    position_details: Optional[str] = None  # ÚJ: Pozíció részletei
     notes: Optional[str] = None
 
 class ProjectPositionResponse(BaseModel):
@@ -278,10 +280,11 @@ class ProjectPositionResponse(BaseModel):
     project_id: str
     name: str
     headcount: int
-    shift_schedule: str = ""
+    work_schedule: str = ""  # Munkarend (volt: shift_schedule)
     experience_required: str = ""
     qualifications: str = ""
     physical_requirements: str = ""
+    position_details: str = ""  # ÚJ: Pozíció részletei
     notes: str = ""
     assigned_workers: int = 0
     created_at: str
