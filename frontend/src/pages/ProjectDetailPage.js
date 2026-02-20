@@ -47,7 +47,9 @@ export default function ProjectDetailPage() {
   const [positionDialog, setPositionDialog] = useState(false);
   const [editingPosition, setEditingPosition] = useState(null);
   const [positionForm, setPositionForm] = useState({
-    name: "", headcount: 1, shift_schedule: "", experience_required: "",
+    name: "", headcount: 1, work_schedule: "", experience_required: "",
+    qualifications: "", physical_requirements: "", position_details: "", notes: ""
+  });
     qualifications: "", physical_requirements: "", notes: ""
   });
   
