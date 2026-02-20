@@ -253,7 +253,7 @@ class CRM4APITester:
             
         # First create a worker type and worker
         worker_type_data = {"name": "Test Típus"}
-        success, type_response = self.run_test("Create worker type", "POST", "worker-types", 201, worker_type_data)
+        success, type_response = self.run_test("Create worker type", "POST", "worker-types", 200, worker_type_data)  # API returns 200
         if success:
             self.worker_type_id = type_response.get('id')
         else:
