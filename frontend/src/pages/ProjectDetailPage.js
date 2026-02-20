@@ -1490,7 +1490,7 @@ export default function ProjectDetailPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Tervezett kezdési dátum (opcionális)</Label>
+              <Label>Próba időpont (opcionális)</Label>
               <Input 
                 type="date" 
                 value={waitlistStartDate} 
