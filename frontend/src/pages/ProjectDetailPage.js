@@ -875,6 +875,17 @@ export default function ProjectDetailPage() {
                       <Badge variant="secondary" className="text-xs">{trial.worker_count || trial.workers?.length || 0} dolgozó</Badge>
                     </div>
                     <div className="flex items-center gap-1">
+                      {trial.workers && trial.workers.length > 0 && (
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="h-7 text-xs" 
+                          onClick={() => openCopyDialog(trial)}
+                          data-testid="copy-trial-workers"
+                        >
+                          <Copy className="w-3 h-3 mr-1" />Másolás ({trial.workers.length})
+                        </Button>
+                      )}
                       <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => openAddToTrialDialog(trial.id)}>
                         <Plus className="w-3 h-3 mr-1" />Dolgozó
                       </Button>
