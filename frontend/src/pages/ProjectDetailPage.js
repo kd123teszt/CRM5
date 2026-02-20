@@ -972,7 +972,7 @@ export default function ProjectDetailPage() {
                     <TableHead className="font-semibold text-foreground">Név</TableHead>
                     <TableHead className="font-semibold text-foreground">Telefon</TableHead>
                     <TableHead className="font-semibold text-foreground hidden sm:table-cell">Email</TableHead>
-                    <TableHead className="font-semibold text-foreground">Kezdési dátum</TableHead>
+                    <TableHead className="font-semibold text-foreground">Próba időpont</TableHead>
                     <TableHead className="font-semibold text-foreground hidden md:table-cell">Hozzáadva</TableHead>
                     <TableHead className="w-[120px]"></TableHead>
                   </TableRow>
