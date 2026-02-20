@@ -145,7 +145,7 @@ class CRM4APITester:
             "POST",
             "auth/login",
             200,
-            data={"email": "admin@test.com", "password": "AdminTest123!"},
+            data={"email": "admin@dolgozocrm.hu", "password": "Admin123!"},
             headers={'Content-Type': 'application/json'}
         )
         
