@@ -1029,6 +1029,140 @@ export default function ProjectDetailPage() {
             </div>
           )}
         </TabsContent>
+
+        {/* Archive (Kuka) Tab */}
+        <TabsContent value="archive" className="p-0 mt-0">
+          <div className="p-3 border-b border-border">
+            <span className="font-semibold text-sm text-foreground">Kuka - Nem megfelelő dolgozók</span>
+            <p className="text-xs text-muted-foreground mt-1">Dolgozók akik próbán voltak, de nem váltak be</p>
+          </div>
+
+          {archivedWorkers.length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground">
+              <Trash2 className="w-12 h-12 mx-auto mb-2 text-muted-foreground/50" />
+              <p>Nincs archivált dolgozó</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {archivedWorkers.map(worker => (
+                <div key={worker.id} className="p-4 hover:bg-muted/30">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-foreground">{worker.name}</span>
+                        <Badge 
+                          style={{ backgroundColor: worker.status_color + '20', color: worker.status_color }}
+                          className="text-xs"
+                        >
+                          {worker.status_name}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Phone className="w-3 h-3" />{worker.phone}
+                        </span>
+                        {worker.trial_date && (
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />Próba: {new Date(worker.trial_date).toLocaleDateString('hu-HU')}
+                          </span>
+                        )}
+                        {worker.updated_at && (
+                          <span className="text-xs">
+                            {new Date(worker.updated_at).toLocaleDateString('hu-HU')}
+                          </span>
+                        )}
+                      </div>
+                      {worker.notes && (
+                        <p className="text-sm text-muted-foreground mt-2">{worker.notes}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Summary (Összesítés) Tab */}
+        <TabsContent value="summary" className="p-0 mt-0">
+          <div className="p-6">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-primary" />
+              Projekt statisztika
+            </h3>
+
+            {!projectSummary ? (
+              <div className="text-center text-muted-foreground py-8">
+                <BarChart3 className="w-12 h-12 mx-auto mb-2 text-muted-foreground/50" />
+                <p>Nincs elérhető statisztika</p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {/* Key Metrics */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <Card>
+                    <CardContent className="p-4">
+                      <div className="text-2xl font-bold text-primary">{projectSummary.total_workers || 0}</div>
+                      <div className="text-xs text-muted-foreground">Összes dolgozó</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4">
+                      <div className="text-2xl font-bold text-green-600">{projectSummary.active_workers || 0}</div>
+                      <div className="text-xs text-muted-foreground">Aktív dolgozók</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4">
+                      <div className="text-2xl font-bold text-blue-600">{projectSummary.total_positions || 0}</div>
+                      <div className="text-xs text-muted-foreground">Pozíciók száma</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4">
+                      <div className="text-2xl font-bold text-purple-600">{projectSummary.fill_rate || 0}%</div>
+                      <div className="text-xs text-muted-foreground">Betöltöttség</div>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {/* Progress Bar */}
+                <div>
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="text-muted-foreground">Pozíciók betöltöttsége</span>
+                    <span className="font-medium">{projectSummary.active_workers}/{projectSummary.total_headcount}</span>
+                  </div>
+                  <Progress value={projectSummary.fill_rate || 0} className="h-2" />
+                </div>
+
+                {/* Status Breakdown */}
+                <div>
+                  <h4 className="text-sm font-semibold mb-3">Dolgozók státusz szerint</h4>
+                  <div className="space-y-2">
+                    {projectSummary.status_breakdown?.map((status, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div 
+                            className="w-3 h-3 rounded-full" 
+                            style={{ backgroundColor: status.color }}
+                          />
+                          <span className="text-sm font-medium">{status.status_name}</span>
+                          <Badge 
+                            variant={status.status_type === 'positive' ? 'default' : status.status_type === 'negative' ? 'destructive' : 'secondary'}
+                            className="text-xs"
+                          >
+                            {status.status_type === 'positive' ? 'Pozitív' : status.status_type === 'negative' ? 'Negatív' : 'Neutrális'}
+                          </Badge>
+                        </div>
+                        <span className="text-lg font-bold">{status.count}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </TabsContent>
       </Tabs>
 
       {/* Status Dialog */}
