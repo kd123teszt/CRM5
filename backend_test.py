@@ -139,15 +139,7 @@ class CRM4APITester:
         """Test admin login functionality"""
         print("\n👤 TESTING ADMIN LOGIN")
         
-        # First try to register admin user (might fail if exists)
-        admin_data = {
-            "email": "admin@test.com",
-            "password": "AdminTest123!",
-            "name": "Test Admin",
-            "role": "admin"
-        }
-        
-        # Try login first (admin might already exist)
+        # Try admin login (admin user should exist)
         success, response = self.run_test(
             "Admin Login",
             "POST",
@@ -161,9 +153,10 @@ class CRM4APITester:
             self.admin_token = response['token']
             self.admin_id = response['user']['id']
             print(f"✅ Admin login successful, token obtained")
+            print(f"   User ID: {self.admin_id}")
             return True
         
-        print("❌ Admin login failed - need to check if admin user exists")
+        print("❌ Admin login failed")
         return False
 
     def test_statuses_crud(self):
