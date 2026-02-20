@@ -622,6 +622,12 @@ export default function ProjectDetailPage() {
           <TabsTrigger value="waitlist" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3">
             <ClipboardList className="w-4 h-4 mr-2" />Várólista ({waitlist.length || 0})
           </TabsTrigger>
+          <TabsTrigger value="archive" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3">
+            <Trash2 className="w-4 h-4 mr-2" />Kuka ({archivedWorkers.length || 0})
+          </TabsTrigger>
+          <TabsTrigger value="summary" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-3">
+            <BarChart3 className="w-4 h-4 mr-2" />Összesítés
+          </TabsTrigger>
         </TabsList>
 
         {/* Workers Tab */}
