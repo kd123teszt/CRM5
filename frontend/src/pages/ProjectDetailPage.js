@@ -1520,6 +1520,97 @@ export default function ProjectDetailPage() {
         </DialogContent>
       </Dialog>
       
+      {/* Copy Trial Workers Dialog */}
+      <Dialog open={copyDialog} onOpenChange={setCopyDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Copy className="w-5 h-5" />
+              Próba lista másolása
+            </DialogTitle>
+            <DialogDescription>
+              Válaszd ki mely adatokat szeretnéd másolni ({selectedTrial?.workers?.length || 0} dolgozó)
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="copy-name"
+                checked={copyFields.name}
+                onCheckedChange={(checked) => setCopyFields({...copyFields, name: checked})}
+              />
+              <Label htmlFor="copy-name" className="cursor-pointer font-medium">
+                Teljes név
+              </Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="copy-position"
+                checked={copyFields.position}
+                onCheckedChange={(checked) => setCopyFields({...copyFields, position: checked})}
+              />
+              <Label htmlFor="copy-position" className="cursor-pointer font-medium">
+                Pozíció
+              </Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="copy-phone"
+                checked={copyFields.phone}
+                onCheckedChange={(checked) => setCopyFields({...copyFields, phone: checked})}
+              />
+              <Label htmlFor="copy-phone" className="cursor-pointer font-medium">
+                Telefonszám
+              </Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="copy-email"
+                checked={copyFields.email}
+                onCheckedChange={(checked) => setCopyFields({...copyFields, email: checked})}
+              />
+              <Label htmlFor="copy-email" className="cursor-pointer">
+                Email cím
+              </Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="copy-notes"
+                checked={copyFields.notes}
+                onCheckedChange={(checked) => setCopyFields({...copyFields, notes: checked})}
+              />
+              <Label htmlFor="copy-notes" className="cursor-pointer">
+                Megjegyzések
+              </Label>
+            </div>
+            
+            {selectedTrial?.workers && selectedTrial.workers.length > 0 && (
+              <div className="mt-4 p-3 bg-muted rounded-lg">
+                <p className="text-xs text-muted-foreground mb-2">Előnézet:</p>
+                <pre className="text-xs font-mono whitespace-pre-wrap">
+                  {selectedTrial.workers.slice(0, 2).map(w => {
+                    const lines = [];
+                    if (copyFields.name) lines.push(w.worker_name);
+                    if (copyFields.position && w.position_name) lines.push(w.position_name);
+                    if (copyFields.phone) lines.push(w.worker_phone);
+                    if (copyFields.email && w.worker_email) lines.push(w.worker_email);
+                    return lines.join('\n');
+                  }).join('\n\n')}
+                  {selectedTrial.workers.length > 2 && '\n\n...'}
+                </pre>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCopyDialog(false)}>Mégse</Button>
+            <Button onClick={handleCopyTrialWorkers} className="bg-primary">
+              <Copy className="w-4 h-4 mr-2" />
+              Másolás vágólapra
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
       {/* Waitlist Dialog */}
       <Dialog open={waitlistDialog} onOpenChange={setWaitlistDialog}>
         <DialogContent className="max-w-md">
