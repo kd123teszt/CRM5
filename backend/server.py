@@ -1529,12 +1529,13 @@ async def create_project_position(project_id: str, data: ProjectPositionCreate, 
     position_doc = {
         "id": str(uuid.uuid4()),
         "project_id": project_id,
-        "name": data.name,
+        "name": sanitize_string(data.name, max_length=100),
         "headcount": data.headcount,
-        "shift_schedule": data.shift_schedule or "",
+        "work_schedule": data.work_schedule or "",  # ÚJ: work_schedule
         "experience_required": data.experience_required or "",
         "qualifications": data.qualifications or "",
         "physical_requirements": data.physical_requirements or "",
+        "position_details": data.position_details or "",  # ÚJ: position_details
         "notes": data.notes or "",
         "created_at": datetime.now(timezone.utc).isoformat()
     }
