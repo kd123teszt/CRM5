@@ -256,17 +256,18 @@ export default function ProjectDetailPage() {
       setPositionForm({
         name: position.name,
         headcount: position.headcount,
-        shift_schedule: position.shift_schedule || "",
+        work_schedule: position.work_schedule || position.shift_schedule || "",
         experience_required: position.experience_required || "",
         qualifications: position.qualifications || "",
         physical_requirements: position.physical_requirements || "",
+        position_details: position.position_details || "",
         notes: position.notes || ""
       });
     } else {
       setEditingPosition(null);
       setPositionForm({
-        name: "", headcount: 1, shift_schedule: "", experience_required: "",
-        qualifications: "", physical_requirements: "", notes: ""
+        name: "", headcount: 1, work_schedule: "", experience_required: "",
+        qualifications: "", physical_requirements: "", position_details: "", notes: ""
       });
     }
     setPositionDialog(true);
