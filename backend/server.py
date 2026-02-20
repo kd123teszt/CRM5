@@ -1637,7 +1637,7 @@ async def add_worker_to_waitlist(project_id: str, data: WaitlistWorkerAdd, user:
         "id": str(uuid.uuid4()),
         "project_id": project_id,
         "worker_id": data.worker_id,
-        "start_date": data.start_date or "",
+        "trial_date": data.trial_date or "",  # ÚJ: trial_date
         "notes": data.notes or "",
         "added_at": datetime.now(timezone.utc).isoformat(),
         "added_by": user["id"]
