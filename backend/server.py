@@ -1512,8 +1512,19 @@ async def get_project_positions(project_id: str, user: dict = Depends(get_curren
             "project_id": project_id,
             "position_id": pos["id"]
         })
+        # Backward compatibility: map shift_schedule to work_schedule
         result.append(ProjectPositionResponse(
-            **pos,
+            id=pos["id"],
+            project_id=pos["project_id"],
+            name=pos["name"],
+            headcount=pos["headcount"],
+            work_schedule=pos.get("work_schedule", pos.get("shift_schedule", "")),  # Backward compatible
+            experience_required=pos.get("experience_required", ""),
+            qualifications=pos.get("qualifications", ""),
+            physical_requirements=pos.get("physical_requirements", ""),
+            position_details=pos.get("position_details", ""),
+            notes=pos.get("notes", ""),
+            created_at=pos.get("created_at", ""),
             assigned_workers=assigned_workers
         ))
     
