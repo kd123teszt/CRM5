@@ -1061,8 +1061,8 @@ export default function ProjectDetailPage() {
               </div>
             </div>
             <div className="space-y-1">
-              <Label className="text-sm flex items-center gap-1"><Clock className="w-3 h-3" />Műszakrend</Label>
-              <Input value={positionForm.shift_schedule} onChange={(e) => setPositionForm({...positionForm, shift_schedule: e.target.value})} placeholder="pl. 2 műszak, 6-14 / 14-22" />
+              <Label className="text-sm flex items-center gap-1"><Clock className="w-3 h-3" />Munkarend</Label>
+              <Input value={positionForm.work_schedule} onChange={(e) => setPositionForm({...positionForm, work_schedule: e.target.value})} placeholder="pl. 2 műszak, 6-14 / 14-22" />
             </div>
             <div className="space-y-1">
               <Label className="text-sm flex items-center gap-1"><Award className="w-3 h-3" />Tapasztalat</Label>
@@ -1075,6 +1075,10 @@ export default function ProjectDetailPage() {
             <div className="space-y-1">
               <Label className="text-sm flex items-center gap-1"><Dumbbell className="w-3 h-3" />Fizikai elvárások</Label>
               <Input value={positionForm.physical_requirements} onChange={(e) => setPositionForm({...positionForm, physical_requirements: e.target.value})} placeholder="pl. Max 20kg emelés" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-sm">Pozíció részletei</Label>
+              <Textarea value={positionForm.position_details} onChange={(e) => setPositionForm({...positionForm, position_details: e.target.value})} placeholder="Fizetés, egyéb fontos információk..." rows={2} />
             </div>
             <div className="space-y-1">
               <Label className="text-sm">Egyéb megjegyzések</Label>
