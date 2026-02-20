@@ -53,8 +53,23 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# JWT Configuration
-JWT_SECRET = os.environ.get('JWT_SECRET', 'dolgozocrm-secret-key-2024')
+# JWT Configuration - MUST be set in environment!
+JWT_SECRET = os.environ.get('JWT_SECRET')
+if not JWT_SECRET:
+    raise ValueError(
+        "❌ KRITIKUS HIBA: JWT_SECRET nincs beállítva!\n"
+        "Állítsd be a backend/.env file-ban:\n"
+        "JWT_SECRET=\"ide-irj-egy-minimum-32-karakteres-random-stringet\"\n"
+        "Példa generálás: python -c 'import secrets; print(secrets.token_urlsafe(32))'"
+    )
+
+if not validate_jwt_secret(JWT_SECRET):
+    raise ValueError(
+        "❌ KRITIKUS HIBA: A JWT_SECRET túl gyenge!\n"
+        "Használj minimum 32 karakteres, véletlenszerű stringet.\n"
+        "Példa generálás: python -c 'import secrets; print(secrets.token_urlsafe(32))'"
+    )
+
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRATION_HOURS = 24
 
@@ -64,7 +79,17 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # Security
 security = HTTPBearer()
 
-app = FastAPI(title="Dolgozó CRM API")
+# Rate Limiting
+limiter = Limiter(key_func=get_remote_address)
+
+# Security utilities
+login_tracker = LoginAttemptTracker(db, max_attempts=5, lockout_minutes=15)
+audit_logger = AuditLogger(db)
+
+app = FastAPI(title="Dolgozó CRM API - Biztonságos Verzió")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 api_router = APIRouter(prefix="/api")
 
 # ==================== MODELS ====================
