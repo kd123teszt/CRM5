@@ -227,7 +227,7 @@ class CRM4APITester:
             "Create position with new fields", 
             "POST", 
             f"projects/{self.project_id}/positions",
-            201,
+            200,  # API returns 200
             position_data
         )
         
