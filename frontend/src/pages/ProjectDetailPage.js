@@ -50,8 +50,6 @@ export default function ProjectDetailPage() {
     name: "", headcount: 1, work_schedule: "", experience_required: "",
     qualifications: "", physical_requirements: "", position_details: "", notes: ""
   });
-    qualifications: "", physical_requirements: "", notes: ""
-  });
   
   // Trial dialog
   const [trialDialog, setTrialDialog] = useState(false);
