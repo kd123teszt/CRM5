@@ -153,10 +153,19 @@ class PositionResponse(BaseModel):
 
 class StatusCreate(BaseModel):
     name: str
+    status_type: str = "neutral"  # ÚJ: "positive", "negative", "neutral"
+    color: str = "#6b7280"  # ÚJ: Szín
+
+class StatusUpdate(BaseModel):
+    name: Optional[str] = None
+    status_type: Optional[str] = None  # ÚJ
+    color: Optional[str] = None  # ÚJ
 
 class StatusResponse(BaseModel):
     id: str
     name: str
+    status_type: str = "neutral"  # ÚJ
+    color: str = "#6b7280"  # ÚJ
 
 class TagCreate(BaseModel):
     name: str
