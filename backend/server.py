@@ -556,18 +556,32 @@ async def update_profile(data: ProfileUpdate, user: dict = Depends(get_current_u
     return {"message": "Profil frissítve"}
 
 @api_router.put("/auth/password")
-async def change_password(data: PasswordChange, user: dict = Depends(get_current_user)):
+async def change_password(data: PasswordChange, user: dict = Depends(get_current_user), request: Request = None):
+    """Change password with strong validation - BIZTONSÁGOS"""
     db_user = await db.users.find_one({"id": user["id"]}, {"_id": 0})
     if not verify_password(data.current_password, db_user["password"]):
         raise HTTPException(status_code=400, detail="Hibás jelenlegi jelszó")
     
-    if len(data.new_password) < 8:
-        raise HTTPException(status_code=400, detail="Az új jelszó minimum 8 karakter legyen")
+    # Strong password validation
+    is_valid, error_msg = validate_password_strength(data.new_password)
+    if not is_valid:
+        raise HTTPException(status_code=400, detail=error_msg)
     
     await db.users.update_one(
         {"id": user["id"]}, 
         {"$set": {"password": hash_password(data.new_password)}}
     )
+    
+    # Audit log
+    ip_addr = request.client.host if request else "unknown"
+    await audit_logger.log(
+        user_id=user["id"],
+        user_email=user["email"],
+        action="password_changed",
+        resource_type="auth",
+        ip_address=ip_addr
+    )
+    
     return {"message": "Jelszó megváltoztatva"}
 
 # ==================== WORKER TYPES ====================
