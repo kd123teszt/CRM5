@@ -995,7 +995,7 @@ export default function ProjectDetailPage() {
                         {entry.worker_email || "-"}
                       </TableCell>
                       <TableCell>
-                        {entry.start_date ? new Date(entry.start_date).toLocaleDateString('hu-HU') : "-"}
+                        {entry.trial_date ? new Date(entry.trial_date).toLocaleDateString('hu-HU') : "-"}
                       </TableCell>
                       <TableCell className="text-muted-foreground text-xs hidden md:table-cell">
                         {new Date(entry.added_at).toLocaleDateString('hu-HU')}
