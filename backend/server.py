@@ -441,31 +441,90 @@ async def require_admin(user: dict = Depends(get_current_user)):
 # ==================== AUTH ENDPOINTS ====================
 
 @api_router.post("/auth/register", response_model=dict)
-async def register(data: UserCreate, current_user: dict = Depends(require_admin)):
-    """Admin csak hozhat létre új felhasználót"""
-    existing = await db.users.find_one({"email": data.email})
+async def register(data: UserCreate, current_user: dict = Depends(require_admin), request: Request = None):
+    """Admin csak hozhat létre új felhasználót - BIZTONSÁGOS"""
+    # Sanitize inputs
+    email = sanitize_email(data.email)
+    name = sanitize_string(data.name, max_length=100)
+    
+    existing = await db.users.find_one({"email": email})
     if existing:
         raise HTTPException(status_code=400, detail="Ez az email már regisztrálva van")
     
-    if len(data.password) < 8:
-        raise HTTPException(status_code=400, detail="A jelszó minimum 8 karakter legyen")
+    # Strong password validation
+    is_valid, error_msg = validate_password_strength(data.password)
+    if not is_valid:
+        raise HTTPException(status_code=400, detail=error_msg)
     
     user_doc = {
         "id": str(uuid.uuid4()),
-        "email": data.email,
+        "email": email,
         "password": hash_password(data.password),
-        "name": data.name or data.email.split("@")[0],
+        "name": name or email.split("@")[0],
         "role": data.role,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.users.insert_one(user_doc)
-    return {"message": "Felhasználó létrehozva", "email": data.email}
+    
+    # Audit log
+    ip_addr = request.client.host if request else "unknown"
+    await audit_logger.log(
+        user_id=current_user["id"],
+        user_email=current_user["email"],
+        action="created",
+        resource_type="user",
+        resource_id=user_doc["id"],
+        details={"new_user_email": email, "new_user_role": data.role},
+        ip_address=ip_addr
+    )
+    
+    return {"message": "Felhasználó létrehozva", "email": email}
 
 @api_router.post("/auth/login", response_model=dict)
-async def login(data: UserLogin):
-    user = await db.users.find_one({"email": data.email}, {"_id": 0})
+@limiter.limit("5/minute")  # Max 5 login attempts per minute per IP
+async def login(data: UserLogin, request: Request):
+    """Login with rate limiting and account lockout - BIZTONSÁGOS"""
+    email = sanitize_email(data.email)
+    ip_addr = request.client.host if request else "unknown"
+    
+    # Check if account is locked out
+    is_locked, unlock_time = await login_tracker.is_locked_out(email)
+    if is_locked:
+        remaining_minutes = int((unlock_time - datetime.now(timezone.utc)).total_seconds() / 60)
+        raise HTTPException(
+            status_code=429,
+            detail=f"Túl sok sikertelen bejelentkezési kísérlet. Próbáld újra {remaining_minutes} perc múlva."
+        )
+    
+    user = await db.users.find_one({"email": email}, {"_id": 0})
     if not user or not verify_password(data.password, user["password"]):
-        raise HTTPException(status_code=401, detail="Hibás email vagy jelszó")
+        # Record failed attempt
+        await login_tracker.record_failed_attempt(email, ip_addr)
+        remaining = await login_tracker.get_remaining_attempts(email)
+        
+        if remaining > 0:
+            raise HTTPException(
+                status_code=401,
+                detail=f"Hibás email vagy jelszó. Még {remaining} próbálkozásod van."
+            )
+        else:
+            raise HTTPException(
+                status_code=429,
+                detail="Túl sok sikertelen kísérlet. A fiók 15 percre zárolva."
+            )
+    
+    # Successful login
+    await login_tracker.record_successful_attempt(email, ip_addr)
+    
+    # Audit log
+    await audit_logger.log(
+        user_id=user["id"],
+        user_email=user["email"],
+        action="login",
+        resource_type="auth",
+        details={"success": True},
+        ip_address=ip_addr
+    )
     
     token = create_token(user["id"], user["email"], user["role"])
     return {
