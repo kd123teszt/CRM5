@@ -93,6 +93,17 @@ export default function ProjectDetailPage() {
   // Kuka & Summary
   const [archivedWorkers, setArchivedWorkers] = useState([]);
   const [projectSummary, setProjectSummary] = useState(null);
+  
+  // Copy trial workers dialog
+  const [copyDialog, setCopyDialog] = useState(false);
+  const [selectedTrial, setSelectedTrial] = useState(null);
+  const [copyFields, setCopyFields] = useState({
+    name: true,
+    position: true,
+    phone: true,
+    email: false,
+    notes: false
+  });
 
   useEffect(() => {
     fetchData();
