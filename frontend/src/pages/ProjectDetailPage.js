@@ -1736,5 +1736,3 @@ export default function ProjectDetailPage() {
     </div>
   );
 }
-
-export default ProjectDetailPage;
