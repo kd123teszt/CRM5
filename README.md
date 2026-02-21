@@ -146,7 +146,7 @@ Proprietary - All rights reserved
 
 ## 👨‍💻 Author
 
-Created by Emergent AI Agent  
+CRM4 - Worker Management System
 Version: 1.0  
 Last Updated: 2025-02-20
 
