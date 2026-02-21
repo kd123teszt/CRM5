@@ -126,13 +126,15 @@ export default function ProjectDetailPage() {
 
   const fetchData = async () => {
     try {
-      const [projectRes, statusesRes, workersRes, waitlistRes, archiveRes, summaryRes] = await Promise.all([
+      const [projectRes, statusesRes, workersRes, waitlistRes, archiveRes, summaryRes, formsRes, formLeadsRes] = await Promise.all([
         axios.get(`${API}/projects/${id}`),
         axios.get(`${API}/statuses`),
         axios.get(`${API}/workers`),
         axios.get(`${API}/projects/${id}/waitlist`),
         axios.get(`${API}/projects/${id}/archive`).catch(() => ({ data: { workers: [] } })),
-        axios.get(`${API}/projects/${id}/summary`).catch(() => ({ data: null }))
+        axios.get(`${API}/projects/${id}/summary`).catch(() => ({ data: null })),
+        axios.get(`${API}/projects/${id}/forms`).catch(() => ({ data: [] })),
+        axios.get(`${API}/projects/${id}/form-leads`).catch(() => ({ data: [] }))
       ]);
       
       setProject(projectRes.data);
@@ -140,6 +142,8 @@ export default function ProjectDetailPage() {
       setWaitlist(waitlistRes.data);
       setArchivedWorkers(archiveRes.data.workers || []);
       setProjectSummary(summaryRes.data);
+      setForms(formsRes.data);
+      setFormLeads(formLeadsRes.data);
       
       const projectWorkerIds = projectRes.data.workers.map(w => w.id);
       const waitlistWorkerIds = waitlistRes.data.map(w => w.worker_id);
