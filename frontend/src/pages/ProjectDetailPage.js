@@ -108,6 +108,17 @@ export default function ProjectDetailPage() {
     email: false,
     notes: false
   });
+  
+  // Forms state
+  const [forms, setForms] = useState([]);
+  const [formLeads, setFormLeads] = useState([]);
+  const [formDialog, setFormDialog] = useState(false);
+  const [editingForm, setEditingForm] = useState(null);
+  const [formShareDialog, setFormShareDialog] = useState(false);
+  const [selectedForm, setSelectedForm] = useState(null);
+  const [duplicateLeadDialog, setDuplicateLeadDialog] = useState(false);
+  const [selectedDuplicateLead, setSelectedDuplicateLead] = useState(null);
+  const [formsLoading, setFormsLoading] = useState(false);
 
   useEffect(() => {
     fetchData();
