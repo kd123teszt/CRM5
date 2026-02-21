@@ -388,7 +388,61 @@ class WaitlistWorkerResponse(BaseModel):
     added_at: str
     added_by: str
     added_by_name: str = ""
-    added_by_name: str = ""
+
+# ==================== FORM MODELS ====================
+
+class FormCreate(BaseModel):
+    sheet_url: str
+    name: Optional[str] = ""
+    column_mapping: Dict[str, str]  # {"name": "B", "phone": "C", ...}
+    default_category: str = "Felvitt dolgozók"
+    sync_frequency: str = "hourly"  # hourly, manual
+
+class FormUpdate(BaseModel):
+    name: Optional[str] = None
+    column_mapping: Optional[Dict[str, str]] = None
+    default_category: Optional[str] = None
+    sync_frequency: Optional[str] = None
+
+class FormResponse(BaseModel):
+    id: str
+    project_id: str
+    sheet_url: str
+    name: str
+    column_mapping: Dict[str, str]
+    owner_id: str
+    owner_name: str = ""
+    shared_with: List[str] = []
+    shared_with_names: List[str] = []
+    default_category: str
+    sync_frequency: str
+    last_synced_at: Optional[str] = None
+    last_row_processed: int = 0
+    lead_count: int = 0
+    created_at: str
+
+class FormShareRequest(BaseModel):
+    shared_with: List[str]  # User IDs
+
+class FormLeadResponse(BaseModel):
+    id: str
+    form_id: str
+    project_id: str
+    name: str
+    phone: str
+    address: Optional[str] = ""
+    email: Optional[str] = ""
+    notes: Optional[str] = ""
+    submitted_at: Optional[str] = ""
+    status: str  # unprocessed, duplicate, processed, ignored
+    is_duplicate: bool = False
+    duplicate_worker_id: Optional[str] = None
+    duplicate_worker: Optional[Dict] = None
+    created_at: str
+
+class FormLeadResolve(BaseModel):
+    action: str  # keep_both, keep_existing, keep_new, merge
+    merge_fields: Optional[List[str]] = None
 
 # ==================== NOTIFICATION MODELS ====================
 
