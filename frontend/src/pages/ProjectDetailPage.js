@@ -1707,6 +1707,34 @@ export default function ProjectDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      
+      {/* Form Settings Dialog */}
+      <FormSettingsDialog
+        open={formDialog}
+        onOpenChange={setFormDialog}
+        projectId={id}
+        form={editingForm}
+        onSuccess={fetchData}
+      />
+      
+      {/* Form Share Dialog */}
+      <FormShareDialog
+        open={formShareDialog}
+        onOpenChange={setFormShareDialog}
+        form={selectedForm}
+        allUsers={allUsers}
+        onSuccess={fetchData}
+      />
+      
+      {/* Duplicate Resolution Modal */}
+      <DuplicateResolutionModal
+        open={duplicateLeadDialog}
+        onOpenChange={setDuplicateLeadDialog}
+        lead={selectedDuplicateLead}
+        onResolved={fetchData}
+      />
     </div>
   );
 }
+
+export default ProjectDetailPage;
