@@ -1162,6 +1162,33 @@ export default function ProjectDetailPage() {
           )}
         </TabsContent>
 
+        {/* Forms Tab */}
+        <TabsContent value="forms" className="p-0 mt-0">
+          <div className="p-3 border-b border-border flex items-center justify-between">
+            <div>
+              <span className="font-semibold text-sm text-foreground">Google Űrlapok</span>
+              {formLeads.length > 0 && (
+                <Badge className="ml-2 bg-red-600 text-white">{formLeads.length} feldolgozatlan</Badge>
+              )}
+            </div>
+            <Button size="sm" onClick={() => { setEditingForm(null); setFormDialog(true); }}>
+              <Plus className="w-4 h-4 mr-1" />Új űrlap
+            </Button>
+          </div>
+          
+          <FormLeadsTab
+            projectId={id}
+            leads={formLeads}
+            loading={formsLoading}
+            onRefresh={fetchData}
+            onDuplicateClick={(lead) => {
+              setSelectedDuplicateLead(lead);
+              setDuplicateLeadDialog(true);
+            }}
+            onProcessed={fetchData}
+          />
+        </TabsContent>
+
         {/* Summary (Összesítés) Tab */}
         <TabsContent value="summary" className="p-0 mt-0">
           <div className="p-6">
