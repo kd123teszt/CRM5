@@ -3009,6 +3009,515 @@ async def root():
 async def health():
     return {"status": "healthy"}
 
+# ==================== FORMS API ====================
+
+from google_sheets_helper import (
+    fetch_public_sheet_data,
+    auto_detect_columns,
+    extract_row_data,
+    get_preview_data,
+    validate_column_mapping
+)
+
+@api_router.post("/forms/test-connection")
+async def test_form_connection(data: dict, user: dict = Depends(get_current_user)):
+    """Test Google Sheets connection and auto-detect columns"""
+    sheet_url = data.get("sheet_url")
+    if not sheet_url:
+        raise HTTPException(status_code=400, detail="sheet_url kötelező")
+    
+    success, sheet_data, error = fetch_public_sheet_data(sheet_url)
+    
+    if not success:
+        raise HTTPException(status_code=400, detail=error)
+    
+    # Auto-detect columns
+    detected_mapping = auto_detect_columns(sheet_data)
+    
+    # Get preview
+    preview = get_preview_data(sheet_data, detected_mapping, max_rows=3)
+    
+    return {
+        "success": True,
+        "row_count": len(sheet_data) - 1,  # Exclude header
+        "headers": sheet_data[0] if sheet_data else [],
+        "detected_mapping": detected_mapping,
+        "preview": preview
+    }
+
+@api_router.get("/projects/{project_id}/forms", response_model=List[FormResponse])
+async def get_project_forms(project_id: str, user: dict = Depends(get_current_user)):
+    """Get forms for a project (filtered by permissions)"""
+    project = await db.projects.find_one({"id": project_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Projekt nem található")
+    
+    # Admin sees all forms
+    if user["role"] == "admin":
+        forms_cursor = db.project_forms.find(
+            {"project_id": project_id},
+            {"_id": 0}
+        )
+    else:
+        # User sees only own + shared forms
+        forms_cursor = db.project_forms.find(
+            {
+                "project_id": project_id,
+                "$or": [
+                    {"owner_id": user["id"]},
+                    {"shared_with": user["id"]}
+                ]
+            },
+            {"_id": 0}
+        )
+    
+    forms = await forms_cursor.to_list(100)
+    
+    # Enrich with user names and lead counts
+    result = []
+    for form in forms:
+        # Owner name
+        owner = await db.users.find_one({"id": form["owner_id"]}, {"_id": 0})
+        form["owner_name"] = owner.get("name", owner["email"]) if owner else "Ismeretlen"
+        
+        # Shared with names
+        shared_names = []
+        for user_id in form.get("shared_with", []):
+            u = await db.users.find_one({"id": user_id}, {"_id": 0})
+            if u:
+                shared_names.append(u.get("name", u["email"]))
+        form["shared_with_names"] = shared_names
+        
+        # Lead count
+        lead_count = await db.form_leads.count_documents({
+            "form_id": form["id"],
+            "status": {"$in": ["unprocessed", "duplicate"]}
+        })
+        form["lead_count"] = lead_count
+        
+        result.append(FormResponse(**form))
+    
+    return result
+
+@api_router.post("/projects/{project_id}/forms", response_model=FormResponse)
+async def create_project_form(
+    project_id: str,
+    data: FormCreate,
+    user: dict = Depends(get_current_user)
+):
+    """Create a new form for a project"""
+    project = await db.projects.find_one({"id": project_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Projekt nem található")
+    
+    # Validate column mapping
+    is_valid, error_msg = validate_column_mapping(data.column_mapping)
+    if not is_valid:
+        raise HTTPException(status_code=400, detail=error_msg)
+    
+    # Test connection
+    success, sheet_data, error = fetch_public_sheet_data(data.sheet_url)
+    if not success:
+        raise HTTPException(status_code=400, detail=f"Kapcsolódási hiba: {error}")
+    
+    # Create form
+    form_doc = {
+        "id": str(uuid.uuid4()),
+        "project_id": project_id,
+        "sheet_url": data.sheet_url,
+        "name": data.name or "Google Űrlap",
+        "column_mapping": data.column_mapping,
+        "owner_id": user["id"],
+        "shared_with": [],
+        "default_category": data.default_category,
+        "sync_frequency": data.sync_frequency,
+        "last_synced_at": None,
+        "last_row_processed": 1,  # Skip header
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.project_forms.insert_one(form_doc)
+    
+    # Initial sync
+    await sync_form(form_doc["id"])
+    
+    # Return with enriched data
+    owner = await db.users.find_one({"id": user["id"]}, {"_id": 0})
+    form_doc["owner_name"] = owner.get("name", owner["email"])
+    form_doc["shared_with_names"] = []
+    form_doc["lead_count"] = await db.form_leads.count_documents({
+        "form_id": form_doc["id"],
+        "status": {"$in": ["unprocessed", "duplicate"]}
+    })
+    
+    return FormResponse(**form_doc)
+
+async def sync_form(form_id: str):
+    """Sync a form - fetch new rows from Google Sheets"""
+    form = await db.project_forms.find_one({"id": form_id}, {"_id": 0})
+    if not form:
+        return
+    
+    # Fetch sheet data
+    success, sheet_data, error = fetch_public_sheet_data(form["sheet_url"])
+    if not success:
+        logger.error(f"Form sync failed for {form_id}: {error}")
+        return
+    
+    if len(sheet_data) <= form["last_row_processed"]:
+        # No new rows
+        await db.project_forms.update_one(
+            {"id": form_id},
+            {"$set": {"last_synced_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        return
+    
+    # Process new rows
+    new_rows = sheet_data[form["last_row_processed"]:]
+    
+    for row in new_rows:
+        extracted = extract_row_data(row, form["column_mapping"])
+        
+        if not extracted.get("name") and not extracted.get("phone"):
+            continue  # Skip empty rows
+        
+        phone = extracted.get("phone", "").strip()
+        if not phone:
+            continue
+        
+        # Check duplicate (only within owner's workers)
+        existing_worker = await db.workers.find_one({
+            "phone": phone,
+            "$or": [
+                {"created_by": form["owner_id"]},
+                {"created_by": {"$in": form.get("shared_with", [])}}
+            ]
+        }, {"_id": 0})
+        
+        # Create lead
+        lead_doc = {
+            "id": str(uuid.uuid4()),
+            "form_id": form_id,
+            "project_id": form["project_id"],
+            "name": extracted.get("name", ""),
+            "phone": phone,
+            "address": extracted.get("address", ""),
+            "email": extracted.get("email", ""),
+            "notes": extracted.get("notes", ""),
+            "submitted_at": extracted.get("date", ""),
+            "status": "duplicate" if existing_worker else "unprocessed",
+            "duplicate_worker_id": existing_worker["id"] if existing_worker else None,
+            "processed_by": None,
+            "processed_at": None,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.form_leads.insert_one(lead_doc)
+    
+    # Update form
+    await db.project_forms.update_one(
+        {"id": form_id},
+        {
+            "$set": {
+                "last_synced_at": datetime.now(timezone.utc).isoformat(),
+                "last_row_processed": len(sheet_data)
+            }
+        }
+    )
+
+@api_router.post("/projects/{project_id}/forms/{form_id}/sync")
+async def manual_sync_form(
+    project_id: str,
+    form_id: str,
+    user: dict = Depends(get_current_user)
+):
+    """Manually sync a form"""
+    form = await db.project_forms.find_one({"id": form_id}, {"_id": 0})
+    if not form or form["project_id"] != project_id:
+        raise HTTPException(status_code=404, detail="Űrlap nem található")
+    
+    # Check permission
+    if user["role"] != "admin" and form["owner_id"] != user["id"] and user["id"] not in form.get("shared_with", []):
+        raise HTTPException(status_code=403, detail="Nincs jogosultságod")
+    
+    await sync_form(form_id)
+    
+    return {"message": "Szinkronizálás befejezve"}
+
+@api_router.put("/projects/{project_id}/forms/{form_id}", response_model=FormResponse)
+async def update_project_form(
+    project_id: str,
+    form_id: str,
+    data: FormUpdate,
+    user: dict = Depends(get_current_user)
+):
+    """Update form settings (only owner or admin)"""
+    form = await db.project_forms.find_one({"id": form_id}, {"_id": 0})
+    if not form or form["project_id"] != project_id:
+        raise HTTPException(status_code=404, detail="Űrlap nem található")
+    
+    # Check permission
+    if user["role"] != "admin" and form["owner_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Csak a tulajdonos vagy admin módosíthatja")
+    
+    update_data = {}
+    if data.name is not None:
+        update_data["name"] = data.name
+    if data.column_mapping is not None:
+        is_valid, error_msg = validate_column_mapping(data.column_mapping)
+        if not is_valid:
+            raise HTTPException(status_code=400, detail=error_msg)
+        update_data["column_mapping"] = data.column_mapping
+    if data.default_category is not None:
+        update_data["default_category"] = data.default_category
+    if data.sync_frequency is not None:
+        update_data["sync_frequency"] = data.sync_frequency
+    
+    if update_data:
+        await db.project_forms.update_one({"id": form_id}, {"$set": update_data})
+    
+    updated_form = await db.project_forms.find_one({"id": form_id}, {"_id": 0})
+    owner = await db.users.find_one({"id": updated_form["owner_id"]}, {"_id": 0})
+    updated_form["owner_name"] = owner.get("name", owner["email"])
+    updated_form["shared_with_names"] = []
+    updated_form["lead_count"] = 0
+    
+    return FormResponse(**updated_form)
+
+@api_router.delete("/projects/{project_id}/forms/{form_id}")
+async def delete_project_form(
+    project_id: str,
+    form_id: str,
+    user: dict = Depends(get_current_user)
+):
+    """Delete a form (only owner or admin)"""
+    form = await db.project_forms.find_one({"id": form_id}, {"_id": 0})
+    if not form or form["project_id"] != project_id:
+        raise HTTPException(status_code=404, detail="Űrlap nem található")
+    
+    # Check permission
+    if user["role"] != "admin" and form["owner_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Csak a tulajdonos vagy admin törölheti")
+    
+    # Delete form and leads
+    await db.project_forms.delete_one({"id": form_id})
+    await db.form_leads.delete_many({"form_id": form_id})
+    
+    return {"message": "Űrlap törölve"}
+
+@api_router.post("/projects/{project_id}/forms/{form_id}/share")
+async def share_form(
+    project_id: str,
+    form_id: str,
+    data: FormShareRequest,
+    user: dict = Depends(require_admin)  # Only admin can share
+):
+    """Share form with other recruiters (admin only)"""
+    form = await db.project_forms.find_one({"id": form_id}, {"_id": 0})
+    if not form or form["project_id"] != project_id:
+        raise HTTPException(status_code=404, detail="Űrlap nem található")
+    
+    # Update shared_with
+    await db.project_forms.update_one(
+        {"id": form_id},
+        {"$set": {"shared_with": data.shared_with}}
+    )
+    
+    return {"message": "Megosztás mentve", "shared_with": data.shared_with}
+
+@api_router.get("/projects/{project_id}/form-leads", response_model=List[FormLeadResponse])
+async def get_form_leads(project_id: str, user: dict = Depends(get_current_user)):
+    """Get all unprocessed/duplicate leads for a project"""
+    # Get forms user has access to
+    if user["role"] == "admin":
+        forms = await db.project_forms.find({"project_id": project_id}, {"_id": 0}).to_list(100)
+    else:
+        forms = await db.project_forms.find(
+            {
+                "project_id": project_id,
+                "$or": [
+                    {"owner_id": user["id"]},
+                    {"shared_with": user["id"]}
+                ]
+            },
+            {"_id": 0}
+        ).to_list(100)
+    
+    form_ids = [f["id"] for f in forms]
+    
+    # Get leads
+    leads = await db.form_leads.find(
+        {
+            "form_id": {"$in": form_ids},
+            "status": {"$in": ["unprocessed", "duplicate"]}
+        },
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Enrich duplicates
+    result = []
+    for lead in leads:
+        if lead["status"] == "duplicate" and lead.get("duplicate_worker_id"):
+            worker = await db.workers.find_one({"id": lead["duplicate_worker_id"]}, {"_id": 0})
+            if worker:
+                lead["duplicate_worker"] = worker
+        
+        lead["is_duplicate"] = (lead["status"] == "duplicate")
+        result.append(FormLeadResponse(**lead))
+    
+    return result
+
+@api_router.post("/form-leads/{lead_id}/resolve")
+async def resolve_duplicate_lead(
+    lead_id: str,
+    data: FormLeadResolve,
+    user: dict = Depends(get_current_user)
+):
+    """Resolve a duplicate lead"""
+    lead = await db.form_leads.find_one({"id": lead_id}, {"_id": 0})
+    if not lead:
+        raise HTTPException(status_code=404, detail="Jelentkező nem található")
+    
+    if data.action == "keep_both":
+        # Create new worker from lead
+        form = await db.project_forms.find_one({"id": lead["form_id"]}, {"_id": 0})
+        worker_type = await db.worker_types.find_one({}, {"_id": 0})
+        
+        worker_doc = {
+            "id": str(uuid.uuid4()),
+            "name": lead["name"],
+            "phone": lead["phone"],
+            "address": lead["address"],
+            "email": lead["email"] or "",
+            "notes": lead["notes"] or "",
+            "worker_type_id": worker_type["id"] if worker_type else "",
+            "position": "",
+            "position_experience": "",
+            "category": form["default_category"],
+            "experience": "",
+            "global_status": "Feldolgozatlan (űrlap)",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_by": user["id"]
+        }
+        await db.workers.insert_one(worker_doc)
+        
+        await db.form_leads.update_one(
+            {"id": lead_id},
+            {"$set": {"status": "processed", "processed_by": user["id"], "processed_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        
+        return {"message": "Új dolgozó létrehozva", "worker_id": worker_doc["id"]}
+    
+    elif data.action == "keep_existing":
+        # Just mark as processed (ignore)
+        await db.form_leads.update_one(
+            {"id": lead_id},
+            {"$set": {"status": "ignored", "processed_by": user["id"], "processed_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        return {"message": "Meglévő dolgozó megtartva"}
+    
+    elif data.action == "keep_new":
+        # Update existing worker with new data
+        if not lead.get("duplicate_worker_id"):
+            raise HTTPException(status_code=400, detail="Nincs meglévő dolgozó")
+        
+        await db.workers.update_one(
+            {"id": lead["duplicate_worker_id"]},
+            {"$set": {
+                "name": lead["name"],
+                "address": lead["address"],
+                "email": lead["email"] or "",
+                "notes": lead["notes"] or "",
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        
+        await db.form_leads.update_one(
+            {"id": lead_id},
+            {"$set": {"status": "processed", "processed_by": user["id"], "processed_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        
+        return {"message": "Meglévő dolgozó frissítve"}
+    
+    elif data.action == "merge":
+        # Merge: update only empty fields
+        if not lead.get("duplicate_worker_id"):
+            raise HTTPException(status_code=400, detail="Nincs meglévő dolgozó")
+        
+        worker = await db.workers.find_one({"id": lead["duplicate_worker_id"]}, {"_id": 0})
+        if not worker:
+            raise HTTPException(status_code=404, detail="Meglévő dolgozó nem található")
+        
+        updates = {}
+        if not worker.get("address") and lead.get("address"):
+            updates["address"] = lead["address"]
+        if not worker.get("email") and lead.get("email"):
+            updates["email"] = lead["email"]
+        if not worker.get("notes") and lead.get("notes"):
+            updates["notes"] = lead["notes"]
+        
+        if updates:
+            updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+            await db.workers.update_one({"id": lead["duplicate_worker_id"]}, {"$set": updates})
+        
+        await db.form_leads.update_one(
+            {"id": lead_id},
+            {"$set": {"status": "processed", "processed_by": user["id"], "processed_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        
+        return {"message": "Adatok egyesítve", "updated_fields": list(updates.keys())}
+    
+    raise HTTPException(status_code=400, detail="Érvénytelen művelet")
+
+@api_router.post("/form-leads/{lead_id}/add-to-project")
+async def add_lead_to_project(lead_id: str, user: dict = Depends(get_current_user)):
+    """Add lead as worker and to project"""
+    lead = await db.form_leads.find_one({"id": lead_id}, {"_id": 0})
+    if not lead:
+        raise HTTPException(status_code=404, detail="Jelentkező nem található")
+    
+    # Create worker
+    form = await db.project_forms.find_one({"id": lead["form_id"]}, {"_id": 0})
+    worker_type = await db.worker_types.find_one({}, {"_id": 0})
+    
+    worker_doc = {
+        "id": str(uuid.uuid4()),
+        "name": lead["name"],
+        "phone": lead["phone"],
+        "address": lead["address"],
+        "email": lead["email"] or "",
+        "notes": lead["notes"] or "",
+        "worker_type_id": worker_type["id"] if worker_type else "",
+        "position": "",
+        "position_experience": "",
+        "category": form["default_category"],
+        "experience": "",
+        "global_status": "Feldolgozatlan (űrlap)",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_by": user["id"]
+    }
+    await db.workers.insert_one(worker_doc)
+    
+    # Add to project waitlist
+    waitlist_doc = {
+        "id": str(uuid.uuid4()),
+        "project_id": lead["project_id"],
+        "worker_id": worker_doc["id"],
+        "trial_date": "",
+        "notes": f"Űrlapról: {form.get('name', 'Google Űrlap')}",
+        "added_at": datetime.now(timezone.utc).isoformat(),
+        "added_by": user["id"]
+    }
+    await db.project_waitlist.insert_one(waitlist_doc)
+    
+    # Mark lead as processed
+    await db.form_leads.update_one(
+        {"id": lead_id},
+        {"$set": {"status": "processed", "processed_by": user["id"], "processed_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"message": "Dolgozó hozzáadva a várólistához", "worker_id": worker_doc["id"]}
+
 # ==================== APP CONFIG ====================
 
 app.include_router(api_router)
