@@ -15,6 +15,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import FormSettingsDialog from "@/components/FormSettingsDialog";
+import FormLeadsTab from "@/components/FormLeadsTab";
+import FormShareDialog from "@/components/FormShareDialog";
+import DuplicateResolutionModal from "@/components/DuplicateResolutionModal";
 import {
   ArrowLeft, Edit2, Calendar, MapPin, Users, Plus, X, Phone,
   Lock, Unlock, Target, UserPlus, MessageSquare, Save,
